@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # PrixMin.ca — Data Ingestion Layer
 
 **MVP Option A | Document:** `PRIXMIN-REQ-DI-001`
@@ -145,3 +146,7 @@ All 35 FRs, 23 BRs, and 10 NFRs from `PRIXMIN-REQ-DI-001` are implemented.
 - **Law 25 (Quebec):** All data stored in `ca-central-1`. No PII collected or stored.
 - **NFR-006 (Secrets):** All credentials via environment variables. Pre-commit hook blocks accidental commits.
 - **NFR-010 (Data residency):** AWS region enforced at config level and verified in CI.
+=======
+# Groceries
+Groceries scrapper apps
+>>>>>>> 24f904228ed94c8c2e23cce2141529020a2e9445
