@@ -1,0 +1,40 @@
+# ── Core scraping (FR-001 to FR-009)
+playwright==1.58.0
+playwright-stealth==1.0.6
+
+# ── Job scheduling / orchestration (FR-026 to FR-035)
+celery==5.4.0
+celery[redis]==5.4.0
+redis==5.0.6
+flower==2.0.1
+
+# ── Database (FR-005, FR-020, FR-022, FR-031)
+psycopg2-binary==2.9.11
+SQLAlchemy==2.0.28
+alembic==1.13.1
+
+# ── Flyer / OCR (FR-010 to FR-018)
+google-cloud-documentai==3.11.0
+google-auth==2.29.0
+pikepdf==10.5.1
+Pillow==12.0.0
+httpx==0.27.0
+aiofiles==23.2.1
+
+# ── Config and environment
+pydantic==2.12.5
+pydantic-settings==2.13.1
+python-dotenv==1.0.1
+
+# ── Alerting (FR-032, FR-034)
+sendgrid==6.11.0
+
+# ── Utilities
+tenacity==8.3.0
+structlog==24.2.0
+prometheus-client==0.20.0
+click==8.1.7
+python-dateutil==2.9.0
+babel==2.15.0
+cryptography==46.0.5
+pytest-asyncio>=0.23.0
