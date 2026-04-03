@@ -1,0 +1,593 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PrixMin.ca — Ops Dashboard</title>
+<style>
+  :root {
+    --teal: #1D9E75; --teal-light: #E1F5EE; --teal-dark: #0F6E56;
+    --purple: #534AB7; --purple-light: #EEEDFE;
+    --coral: #993C1D; --coral-light: #FAECE7;
+    --amber: #854F0B; --amber-light: #FAEEDA;
+    --gray: #5F5E5A; --gray-light: #F1EFE8; --gray-mid: #D3D1C7;
+    --dark: #2C2C2A; --white: #fff;
+    --green: #3B6D11; --green-light: #EAF3DE;
+    --radius: 8px; --radius-lg: 12px;
+    --font: 'Segoe UI', system-ui, sans-serif;
+    --mono: 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: var(--font); background: #F8F8F6; color: var(--dark); font-size: 14px; }
+
+  /* Layout */
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; width: 220px; background: var(--dark); padding: 0; overflow-y: auto; z-index: 100; }
+  .main { margin-left: 220px; padding: 24px; min-height: 100vh; }
+  .logo { padding: 20px 20px 16px; border-bottom: 1px solid rgba(255,255,255,.1); }
+  .logo-name { font-size: 18px; font-weight: 600; color: var(--teal); }
+  .logo-sub  { font-size: 11px; color: rgba(255,255,255,.45); margin-top: 2px; }
+  .nav-section { padding: 12px 12px 4px; font-size: 10px; font-weight: 600; text-transform: uppercase; letter-spacing: .08em; color: rgba(255,255,255,.3); }
+  .nav-item { display: block; padding: 8px 20px; color: rgba(255,255,255,.65); font-size: 13px; cursor: pointer; border-left: 3px solid transparent; transition: all .15s; text-decoration: none; }
+  .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
+  .nav-item.active { border-left-color: var(--teal); color: #fff; background: rgba(29,158,117,.12); }
+
+  /* Pages */
+  .page { display: none; } .page.active { display: block; }
+  .page-title { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+  .page-sub   { font-size: 13px; color: var(--gray); margin-bottom: 24px; }
+
+  /* Stat cards */
+  .stats-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px,1fr)); gap: 12px; margin-bottom: 24px; }
+  .stat-card  { background: #fff; border: 0.5px solid var(--gray-mid); border-radius: var(--radius-lg); padding: 16px; }
+  .stat-label { font-size: 11px; color: var(--gray); font-weight: 500; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 6px; }
+  .stat-value { font-size: 26px; font-weight: 600; line-height: 1; }
+  .stat-value.green  { color: var(--teal); }
+  .stat-value.red    { color: var(--coral); }
+  .stat-value.purple { color: var(--purple); }
+  .stat-value.amber  { color: var(--amber); }
+
+  /* Cards */
+  .card { background: #fff; border: 0.5px solid var(--gray-mid); border-radius: var(--radius-lg); padding: 20px; margin-bottom: 20px; }
+  .card-title { font-size: 15px; font-weight: 600; margin-bottom: 16px; }
+
+  /* Buttons */
+  .btn { padding: 8px 16px; border-radius: var(--radius); border: 0.5px solid var(--gray-mid); background: #fff; color: var(--dark); font-size: 13px; cursor: pointer; transition: all .15s; font-family: var(--font); }
+  .btn:hover { background: var(--gray-light); }
+  .btn-primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+  .btn-primary:hover { background: var(--teal-dark); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  /* Status badges */
+  .badge { display: inline-block; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge-success  { background: var(--green-light); color: var(--green); }
+  .badge-failed   { background: var(--coral-light); color: var(--coral); }
+  .badge-running  { background: var(--amber-light); color: var(--amber); }
+  .badge-queued   { background: var(--purple-light); color: var(--purple); }
+  .badge-partial  { background: var(--amber-light); color: var(--amber); }
+  .badge-stale    { background: var(--coral-light); color: var(--coral); }
+  .badge-fresh    { background: var(--green-light); color: var(--green); }
+  .badge-promo    { background: var(--teal-light); color: var(--teal-dark); }
+
+  /* Tables */
+  .tbl { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .tbl th { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--gray-mid); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--gray); }
+  .tbl td { padding: 9px 10px; border-bottom: 0.5px solid var(--gray-light); }
+  .tbl tr:last-child td { border-bottom: none; }
+  .tbl tr:hover td { background: var(--gray-light); }
+
+  /* Forms */
+  .form-row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .form-group { display: flex; flex-direction: column; gap: 4px; }
+  .form-group label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--gray); }
+  input, select { padding: 7px 10px; border: 0.5px solid var(--gray-mid); border-radius: var(--radius); font-size: 13px; background: #fff; color: var(--dark); font-family: var(--font); }
+  input:focus, select:focus { outline: none; border-color: var(--teal); }
+
+  /* Misc */
+  .mono { font-family: var(--mono); font-size: 12px; }
+  .alert { padding: 10px 14px; border-radius: var(--radius); font-size: 13px; margin-bottom: 12px; }
+  .alert-success { background: var(--green-light); color: var(--green); border-left: 3px solid var(--green); }
+  .alert-error   { background: var(--coral-light);  color: var(--coral); border-left: 3px solid var(--coral); }
+  .alert-info    { background: var(--teal-light); color: var(--teal-dark); border-left: 3px solid var(--teal); }
+  .spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-radius: 50%; border-top-color: transparent; animation: spin .7s linear infinite; vertical-align: middle; margin-right: 6px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .retailer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px,1fr)); gap: 12px; margin-bottom: 20px; }
+  .retailer-card { background: #fff; border: 0.5px solid var(--gray-mid); border-radius: var(--radius-lg); padding: 16px; }
+  .retailer-name { font-size: 15px; font-weight: 600; margin-bottom: 8px; }
+  .retailer-stat { font-size: 12px; color: var(--gray); margin-bottom: 3px; }
+  .retailer-stat span { color: var(--dark); font-weight: 500; }
+  .pulse { animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.5} }
+  .completeness-bar { height: 4px; background: var(--gray-light); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .completeness-fill { height: 100%; background: var(--teal); border-radius: 2px; transition: width .5s; }
+
+  /* Toast */
+  #toast { position: fixed; top: 20px; right: 20px; z-index: 9999; display: flex; flex-direction: column; gap: 8px; }
+  .toast-msg { background: var(--dark); color: #fff; padding: 10px 16px; border-radius: var(--radius); font-size: 13px; box-shadow: 0 4px 12px rgba(0,0,0,.2); animation: slideIn .2s; max-width: 320px; }
+  @keyframes slideIn { from{transform:translateX(100%);opacity:0} to{transform:translateX(0);opacity:1} }
+</style>
+</head>
+<body>
+
+<!-- ── Sidebar ── -->
+<nav class="sidebar">
+  <div class="logo">
+    <div class="logo-name">PrixMin.ca</div>
+    <div class="logo-sub">Ops Dashboard</div>
+  </div>
+  <div class="nav-section">Monitor</div>
+  <a class="nav-item active" onclick="showPage('overview')">Overview</a>
+  <a class="nav-item" onclick="showPage('jobs')">Job history</a>
+  <div class="nav-section">Actions</div>
+  <a class="nav-item" onclick="showPage('scrape')">Trigger scraper</a>
+  <a class="nav-item" onclick="showPage('flyer')">Trigger flyer</a>
+  <div class="nav-section">Data</div>
+  <a class="nav-item" onclick="showPage('prices')">Browse prices</a>
+  <a class="nav-item" onclick="showPage('deals')">Best deals</a>
+  <a class="nav-item" onclick="showPage('review')">OCR review queue</a>
+  <div class="nav-section">API</div>
+  <a class="nav-item" onclick="openDocs()">Interactive docs ↗</a>
+</nav>
+
+<div id="toast"></div>
+
+<!-- ══════════════════════════════════════════════════════════════════════ -->
+<main class="main">
+
+<!-- ── Overview ── -->
+<div id="page-overview" class="page active">
+  <div class="page-title">System overview</div>
+  <div class="page-sub">Live stats from the database. Auto-refreshes every 30 seconds.</div>
+  <div id="health-alert"></div>
+  <div class="stats-grid" id="stats-grid">
+    <div class="stat-card"><div class="stat-label">DB status</div><div class="stat-value green" id="s-db">—</div></div>
+    <div class="stat-card"><div class="stat-label">Total prices</div><div class="stat-value purple" id="s-total">—</div></div>
+    <div class="stat-card"><div class="stat-label">Stale prices</div><div class="stat-value red" id="s-stale">—</div></div>
+    <div class="stat-card"><div class="stat-label">Last scrape</div><div class="stat-value green" id="s-last" style="font-size:14px">—</div></div>
+  </div>
+  <div class="card">
+    <div class="card-title">Retailer status</div>
+    <div class="retailer-grid" id="retailer-grid">
+      <div style="color:var(--gray);font-size:13px">Loading...</div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-title">Today's jobs</div>
+    <div id="overview-jobs"><div style="color:var(--gray);font-size:13px">Loading...</div></div>
+  </div>
+</div>
+
+<!-- ── Jobs ── -->
+<div id="page-jobs" class="page">
+  <div class="page-title">Job history</div>
+  <div class="page-sub">Full audit log from job_execution_log table.</div>
+  <div class="form-row">
+    <div class="form-group"><label>Date</label><input type="date" id="job-date" value=""></div>
+    <div class="form-group"><label>Retailer</label>
+      <select id="job-retailer">
+        <option value="">All retailers</option>
+        <option>iga</option><option>metro</option><option>maxi</option><option>provigo</option><option>superc</option>
+      </select>
+    </div>
+    <div class="form-group" style="justify-content:flex-end"><label>&nbsp;</label>
+      <button class="btn btn-primary" onclick="loadJobs()">Search</button>
+    </div>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <table class="tbl" id="jobs-table">
+      <thead><tr><th>Task</th><th>Retailer</th><th>Status</th><th>Records</th><th>Duration</th><th>Started</th><th>Error</th></tr></thead>
+      <tbody id="jobs-body"><tr><td colspan="7" style="color:var(--gray);padding:20px">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── Scrape trigger ── -->
+<div id="page-scrape" class="page">
+  <div class="page-title">Trigger scraper</div>
+  <div class="page-sub">Manually run a retailer scraper outside of the 02:00 ET schedule.</div>
+  <div class="card" style="max-width:480px">
+    <div class="card-title">Run scraper</div>
+    <div class="form-row" style="flex-direction:column;align-items:flex-start;gap:12px">
+      <div class="form-group" style="width:100%"><label>Retailer</label>
+        <select id="scrape-retailer" style="width:100%">
+          <option value="iga">IGA</option>
+          <option value="metro">Metro</option>
+          <option value="maxi">Maxi</option>
+          <option value="provigo">Provigo</option>
+          <option value="superc">Super C</option>
+        </select>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer">
+        <input type="checkbox" id="scrape-incremental"> Use incremental mode (ETag — faster, fewer requests)
+      </label>
+      <button class="btn btn-primary" id="scrape-btn" onclick="triggerScrape()" style="width:100%">Run scraper now</button>
+    </div>
+    <div id="scrape-result" style="margin-top:12px"></div>
+    <div id="scrape-poll" style="margin-top:12px;display:none">
+      <div style="font-size:13px;color:var(--gray);margin-bottom:8px">Polling job status...</div>
+      <table class="tbl"><tbody id="scrape-poll-body"></tbody></table>
+    </div>
+  </div>
+  <div class="card" style="max-width:480px">
+    <div class="card-title">Trigger all retailers</div>
+    <div style="font-size:13px;color:var(--gray);margin-bottom:12px">Dispatches one scraper task per enabled retailer simultaneously.</div>
+    <button class="btn btn-primary" onclick="triggerAll()">Trigger all 5 retailers</button>
+    <div id="trigger-all-result" style="margin-top:12px"></div>
+  </div>
+</div>
+
+<!-- ── Flyer trigger ── -->
+<div id="page-flyer" class="page">
+  <div class="page-title">Trigger flyer parser</div>
+  <div class="page-sub">Manually run flyer PDF parsing via Google Document AI.</div>
+  <div class="card" style="max-width:480px">
+    <div class="card-title">Run flyer parser</div>
+    <div class="form-group" style="margin-bottom:12px"><label>Retailer</label>
+      <select id="flyer-retailer" style="width:100%">
+        <option value="iga">IGA</option><option value="metro">Metro</option>
+        <option value="maxi">Maxi</option><option value="provigo">Provigo</option><option value="superc">Super C</option>
+      </select>
+    </div>
+    <button class="btn btn-primary" id="flyer-btn" onclick="triggerFlyer()" style="width:100%">Parse flyer now</button>
+    <div id="flyer-result" style="margin-top:12px"></div>
+  </div>
+  <div class="alert alert-info" style="max-width:480px">
+    Requires GOOGLE_APPLICATION_CREDENTIALS and GOOGLE_DOCAI_PROCESSOR_ID to be set in your Railway environment variables. Without these, the job will queue but fail with an OCR_ERROR.
+  </div>
+</div>
+
+<!-- ── Prices ── -->
+<div id="page-prices" class="page">
+  <div class="page-title">Browse prices</div>
+  <div class="page-sub">Query the normalized_prices table. Returns live data from the database.</div>
+  <div class="form-row">
+    <div class="form-group"><label>Search</label><input id="price-q" placeholder="e.g. lait, chicken, pomme..." style="width:220px"></div>
+    <div class="form-group"><label>Retailer</label>
+      <select id="price-retailer">
+        <option value="">All</option>
+        <option>iga</option><option>metro</option><option>maxi</option><option>provigo</option><option>superc</option>
+      </select>
+    </div>
+    <div class="form-group"><label>Category</label><input id="price-cat" placeholder="viandes, boissons..." style="width:150px"></div>
+    <div class="form-group" style="flex-direction:row;align-items:center;gap:6px;margin-top:16px">
+      <input type="checkbox" id="price-sale">
+      <label for="price-sale" style="font-size:13px;font-weight:400">On sale only</label>
+    </div>
+    <div class="form-group" style="justify-content:flex-end"><label>&nbsp;</label>
+      <button class="btn btn-primary" onclick="searchPrices()">Search</button>
+    </div>
+  </div>
+  <div id="price-count" style="font-size:12px;color:var(--gray);margin-bottom:12px"></div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <table class="tbl" id="prices-table">
+      <thead><tr><th>Product</th><th>Brand</th><th>Retailer</th><th>Price</th><th>Regular</th><th>Save</th><th>Category</th><th>Scraped</th></tr></thead>
+      <tbody id="prices-body"><tr><td colspan="8" style="color:var(--gray);padding:20px">Use the search above to query prices.</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── Deals ── -->
+<div id="page-deals" class="page">
+  <div class="page-title">Best deals right now</div>
+  <div class="page-sub">Current promotions ranked by % savings across all retailers.</div>
+  <div class="form-row">
+    <div class="form-group"><label>Retailer filter</label>
+      <select id="deals-retailer" onchange="loadDeals()">
+        <option value="">All retailers</option>
+        <option>iga</option><option>metro</option><option>maxi</option><option>provigo</option><option>superc</option>
+      </select>
+    </div>
+    <div class="form-group"><label>&nbsp;</label>
+      <button class="btn btn-primary" onclick="loadDeals()">Refresh</button>
+    </div>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <table class="tbl">
+      <thead><tr><th>Product</th><th>Brand</th><th>Retailer</th><th>Sale Price</th><th>Regular</th><th>Savings</th><th>Ends</th></tr></thead>
+      <tbody id="deals-body"><tr><td colspan="7" style="color:var(--gray);padding:20px">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+<!-- ── Review queue ── -->
+<div id="page-review" class="page">
+  <div class="page-title">OCR review queue</div>
+  <div class="page-sub">Flyer items with OCR confidence below 0.80 — awaiting manual verification.</div>
+  <div class="form-row">
+    <div class="form-group"><label>Retailer</label>
+      <select id="review-retailer" onchange="loadReviewQueue()">
+        <option value="">All</option>
+        <option>iga</option><option>metro</option><option>maxi</option><option>provigo</option><option>superc</option>
+      </select>
+    </div>
+    <div class="form-group"><label>&nbsp;</label>
+      <button class="btn btn-primary" onclick="loadReviewQueue()">Refresh</button>
+    </div>
+  </div>
+  <div class="card" style="padding:0;overflow:hidden">
+    <table class="tbl">
+      <thead><tr><th>Retailer</th><th>Product name (raw)</th><th>Promo price</th><th>Confidence</th><th>Created</th></tr></thead>
+      <tbody id="review-body"><tr><td colspan="5" style="color:var(--gray);padding:20px">Loading...</td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+</main>
+
+<script>
+  // ── Config ────────────────────────────────────────────────────────────────
+  const API = window.location.origin;   // Same-origin — API served from same Railway service
+  let pollInterval = null;
+
+  // ── Navigation ────────────────────────────────────────────────────────────
+  function showPage(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    document.getElementById('page-' + id).classList.add('active');
+    event.target.classList.add('active');
+    const loaders = { overview: loadOverview, jobs: loadJobs, deals: loadDeals, review: loadReviewQueue };
+    if (loaders[id]) loaders[id]();
+  }
+
+  function openDocs() { window.open(API + '/docs', '_blank'); }
+
+  // ── Toast ─────────────────────────────────────────────────────────────────
+  function toast(msg, type='info') {
+    const el = document.createElement('div');
+    el.className = 'toast-msg';
+    el.style.borderLeft = `3px solid ${type==='success'?'#1D9E75':type==='error'?'#993C1D':'#534AB7'}`;
+    el.textContent = msg;
+    document.getElementById('toast').appendChild(el);
+    setTimeout(() => el.remove(), 4000);
+  }
+
+  // ── Fetch helper ──────────────────────────────────────────────────────────
+  async function api(path, opts={}) {
+    const r = await fetch(API + path, { headers: {'Content-Type':'application/json'}, ...opts });
+    if (!r.ok) throw new Error((await r.json()).detail || r.statusText);
+    return r.json();
+  }
+
+  // ── Status badge ──────────────────────────────────────────────────────────
+  function statusBadge(s) {
+    const map = {SUCCESS:'success',FAILED:'failed',RUNNING:'running',QUEUED:'queued',PARTIAL_FAILURE:'partial'};
+    const cls = map[s] || 'queued';
+    return `<span class="badge badge-${cls}">${s}</span>`;
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '—';
+    return new Date(iso).toLocaleString('fr-CA', {month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'});
+  }
+
+  // ── Overview ──────────────────────────────────────────────────────────────
+  async function loadOverview() {
+    try {
+      const [health, summary, jobs] = await Promise.all([
+        api('/health'), api('/prices/summary'), api('/jobs?limit=20')
+      ]);
+      document.getElementById('s-db').textContent    = health.database === 'connected' ? 'OK' : 'DOWN';
+      document.getElementById('s-db').className      = 'stat-value ' + (health.database === 'connected' ? 'green' : 'red');
+      document.getElementById('s-total').textContent = health.total_prices.toLocaleString();
+      document.getElementById('s-stale').textContent = health.stale_prices.toLocaleString();
+      document.getElementById('s-stale').className   = 'stat-value ' + (health.stale_prices > 0 ? 'red' : 'green');
+      document.getElementById('s-last').textContent  = health.last_scrape ? fmtDate(health.last_scrape) : 'Never';
+
+      // Retailer cards
+      const grid = document.getElementById('retailer-grid');
+      grid.innerHTML = summary.retailers.length === 0
+        ? '<div style="color:var(--gray);font-size:13px">No price data yet. Trigger a scraper to get started.</div>'
+        : summary.retailers.map(r => `
+          <div class="retailer-card">
+            <div class="retailer-name">${r.retailer_name}</div>
+            <div class="retailer-stat">Prices: <span>${r.total_prices.toLocaleString()}</span></div>
+            <div class="retailer-stat">On promo: <span>${r.on_promo.toLocaleString()}</span></div>
+            <div class="retailer-stat">Stale: <span style="color:${r.stale>0?'var(--coral)':'var(--green)'}">${r.stale}</span></div>
+            <div class="retailer-stat">Last scraped: <span>${r.last_scraped ? fmtDate(r.last_scraped) : 'Never'}</span></div>
+            <div class="completeness-bar"><div class="completeness-fill" style="width:${r.completeness_pct}%"></div></div>
+            <div style="font-size:11px;color:var(--gray);margin-top:4px">${r.completeness_pct}% complete</div>
+          </div>`).join('');
+
+      // Jobs table
+      const tbody = document.getElementById('overview-jobs');
+      if (jobs.jobs.length === 0) {
+        tbody.innerHTML = '<div style="color:var(--gray);font-size:13px">No jobs today. Trigger a scraper to see results.</div>';
+      } else {
+        tbody.innerHTML = `<table class="tbl"><thead><tr><th>Task</th><th>Retailer</th><th>Status</th><th>Records</th><th>Duration</th><th>Started</th></tr></thead>
+          <tbody>${jobs.jobs.map(j => `<tr>
+            <td class="mono">${j.task_name}</td>
+            <td>${j.retailer_id||'—'}</td>
+            <td>${statusBadge(j.status)}</td>
+            <td>${j.records_processed ?? '—'}</td>
+            <td>${j.duration_seconds ? j.duration_seconds+'s' : '—'}</td>
+            <td>${fmtDate(j.started_at)}</td>
+          </tr>`).join('')}</tbody></table>`;
+      }
+    } catch(e) {
+      document.getElementById('health-alert').innerHTML = `<div class="alert alert-error">Cannot reach API: ${e.message}. Is the Railway service running?</div>`;
+    }
+  }
+
+  // ── Jobs ──────────────────────────────────────────────────────────────────
+  async function loadJobs() {
+    const date = document.getElementById('job-date').value || new Date().toISOString().slice(0,10);
+    const retailer = document.getElementById('job-retailer').value;
+    const url = `/jobs?run_date=${date}&limit=100${retailer?'&retailer_id='+retailer:''}`;
+    const body = document.getElementById('jobs-body');
+    body.innerHTML = '<tr><td colspan="7" style="color:var(--gray);padding:16px">Loading...</td></tr>';
+    try {
+      const data = await api(url);
+      if (!data.jobs.length) {
+        body.innerHTML = '<tr><td colspan="7" style="color:var(--gray);padding:16px">No jobs found for this date.</td></tr>'; return;
+      }
+      body.innerHTML = data.jobs.map(j => `<tr>
+        <td class="mono">${j.task_name}</td>
+        <td>${j.retailer_id||'—'}</td>
+        <td>${statusBadge(j.status)}</td>
+        <td>${j.records_processed ?? '—'}</td>
+        <td>${j.duration_seconds ? j.duration_seconds+'s' : '—'}</td>
+        <td>${fmtDate(j.started_at)}</td>
+        <td style="font-size:11px;color:var(--coral);max-width:200px;overflow:hidden;text-overflow:ellipsis">${j.error_message||''}</td>
+      </tr>`).join('');
+    } catch(e) { body.innerHTML = `<tr><td colspan="7" style="color:var(--coral)">${e.message}</td></tr>`; }
+  }
+
+  // ── Scrape trigger ────────────────────────────────────────────────────────
+  async function triggerScrape() {
+    const btn = document.getElementById('scrape-btn');
+    const retailer = document.getElementById('scrape-retailer').value;
+    const incremental = document.getElementById('scrape-incremental').checked;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="spinner"></span>Queuing...';
+    document.getElementById('scrape-result').innerHTML = '';
+    document.getElementById('scrape-poll').style.display = 'none';
+    try {
+      const data = await api('/scrape/trigger', {
+        method:'POST', body: JSON.stringify({retailer_id:retailer, incremental})
+      });
+      document.getElementById('scrape-result').innerHTML =
+        `<div class="alert alert-success">Queued! Task ID: <span class="mono">${data.task_id}</span></div>`;
+      toast('Scraper queued for ' + retailer, 'success');
+      pollJob(data.task_id);
+    } catch(e) {
+      document.getElementById('scrape-result').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+    }
+    btn.disabled = false;
+    btn.textContent = 'Run scraper now';
+  }
+
+  async function triggerAll() {
+    try {
+      const data = await api('/scrape/trigger-all', {method:'POST'});
+      document.getElementById('trigger-all-result').innerHTML =
+        `<div class="alert alert-success">Dispatched to: ${data.retailers.join(', ')}</div>`;
+      toast('All scrapers dispatched', 'success');
+    } catch(e) {
+      document.getElementById('trigger-all-result').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+    }
+  }
+
+  async function pollJob(taskId) {
+    const pollDiv = document.getElementById('scrape-poll');
+    const body = document.getElementById('scrape-poll-body');
+    pollDiv.style.display = 'block';
+    let attempts = 0;
+    const interval = setInterval(async () => {
+      attempts++;
+      try {
+        const job = await api('/jobs/' + taskId);
+        body.innerHTML = `
+          <tr><td style="color:var(--gray);font-size:12px;width:120px">Status</td><td>${statusBadge(job.status)}</td></tr>
+          <tr><td style="color:var(--gray);font-size:12px">Records</td><td>${job.records_processed ?? '—'}</td></tr>
+          <tr><td style="color:var(--gray);font-size:12px">Duration</td><td>${job.duration_seconds ? job.duration_seconds+'s' : 'running...'}</td></tr>
+          ${job.error_message ? `<tr><td style="color:var(--gray);font-size:12px">Error</td><td style="color:var(--coral);font-size:12px">${job.error_message}</td></tr>` : ''}`;
+        if (['SUCCESS','FAILED','PARTIAL_FAILURE','TIMEOUT'].includes(job.status) || attempts > 60) {
+          clearInterval(interval);
+          toast('Job ' + job.status, job.status==='SUCCESS'?'success':'error');
+        }
+      } catch(e) { clearInterval(interval); }
+    }, 5000);
+  }
+
+  // ── Flyer trigger ─────────────────────────────────────────────────────────
+  async function triggerFlyer() {
+    const retailer = document.getElementById('flyer-retailer').value;
+    const btn = document.getElementById('flyer-btn');
+    btn.disabled = true; btn.innerHTML = '<span class="spinner"></span>Queuing...';
+    try {
+      const data = await api('/flyer/trigger', {
+        method:'POST', body: JSON.stringify({retailer_id:retailer})
+      });
+      document.getElementById('flyer-result').innerHTML =
+        `<div class="alert alert-success">Flyer job queued. Task ID: <span class="mono">${data.task_id}</span></div>`;
+      toast('Flyer job queued for ' + retailer, 'success');
+    } catch(e) {
+      document.getElementById('flyer-result').innerHTML = `<div class="alert alert-error">${e.message}</div>`;
+    }
+    btn.disabled = false; btn.textContent = 'Parse flyer now';
+  }
+
+  // ── Prices ────────────────────────────────────────────────────────────────
+  async function searchPrices() {
+    const q = document.getElementById('price-q').value;
+    const retailer = document.getElementById('price-retailer').value;
+    const cat = document.getElementById('price-cat').value;
+    const onSale = document.getElementById('price-sale').checked;
+    const body = document.getElementById('prices-body');
+    body.innerHTML = '<tr><td colspan="8" style="color:var(--gray);padding:16px">Loading...</td></tr>';
+    let url = `/prices?limit=100&exclude_stale=true`;
+    if (q) url += `&q=${encodeURIComponent(q)}`;
+    if (retailer) url += `&retailer_id=${retailer}`;
+    if (cat) url += `&category=${encodeURIComponent(cat)}`;
+    if (onSale) url += `&on_sale_only=true`;
+    try {
+      const data = await api(url);
+      document.getElementById('price-count').textContent =
+        `${data.count} of ${data.total} results`;
+      if (!data.prices.length) {
+        body.innerHTML = '<tr><td colspan="8" style="color:var(--gray);padding:16px">No results. Try a different search or trigger a scraper first.</td></tr>'; return;
+      }
+      body.innerHTML = data.prices.map(p => `<tr>
+        <td style="max-width:200px"><div style="font-weight:500">${p.product_name}</div></td>
+        <td style="color:var(--gray)">${p.brand||'—'}</td>
+        <td>${p.retailer_name}</td>
+        <td style="font-weight:600;color:${p.is_promotional?'var(--teal)':'var(--dark)'}">$${p.current_price.toFixed(2)}
+          ${p.is_promotional?'<span class="badge badge-promo" style="margin-left:4px">SALE</span>':''}</td>
+        <td style="color:var(--gray)">${p.regular_price?'$'+p.regular_price.toFixed(2):'—'}</td>
+        <td style="color:var(--teal);font-weight:500">${p.savings_pct?p.savings_pct+'%':'—'}</td>
+        <td style="color:var(--gray);font-size:12px">${p.category||'—'}</td>
+        <td style="color:var(--gray);font-size:12px">${p.scraped_at?fmtDate(p.scraped_at):'—'}</td>
+      </tr>`).join('');
+    } catch(e) { body.innerHTML = `<tr><td colspan="8" style="color:var(--coral)">${e.message}</td></tr>`; }
+  }
+
+  // ── Deals ─────────────────────────────────────────────────────────────────
+  async function loadDeals() {
+    const retailer = document.getElementById('deals-retailer').value;
+    const body = document.getElementById('deals-body');
+    body.innerHTML = '<tr><td colspan="7" style="color:var(--gray);padding:16px">Loading...</td></tr>';
+    try {
+      const data = await api(`/prices/deals?limit=50${retailer?'&retailer_id='+retailer:''}`);
+      if (!data.deals.length) {
+        body.innerHTML = '<tr><td colspan="7" style="color:var(--gray);padding:16px">No promotional prices found. Trigger a scraper first.</td></tr>'; return;
+      }
+      body.innerHTML = data.deals.map(d => `<tr>
+        <td><div style="font-weight:500;max-width:200px">${d.product_name}</div></td>
+        <td style="color:var(--gray)">${d.brand||'—'}</td>
+        <td>${d.retailer_name}</td>
+        <td style="font-weight:600;color:var(--teal)">$${d.current_price.toFixed(2)}</td>
+        <td style="color:var(--gray)">$${d.regular_price.toFixed(2)}</td>
+        <td><span class="badge badge-success" style="font-size:13px">${d.savings_pct}% off</span></td>
+        <td style="color:var(--gray);font-size:12px">${d.promo_end_date||'—'}</td>
+      </tr>`).join('');
+    } catch(e) { body.innerHTML = `<tr><td colspan="7" style="color:var(--coral)">${e.message}</td></tr>`; }
+  }
+
+  // ── Review queue ──────────────────────────────────────────────────────────
+  async function loadReviewQueue() {
+    const retailer = document.getElementById('review-retailer').value;
+    const body = document.getElementById('review-body');
+    body.innerHTML = '<tr><td colspan="5" style="color:var(--gray);padding:16px">Loading...</td></tr>';
+    try {
+      const data = await api(`/flyer/review-queue?limit=100${retailer?'&retailer_id='+retailer:''}`);
+      if (!data.items.length) {
+        body.innerHTML = '<tr><td colspan="5" style="color:var(--gray);padding:16px">Queue is empty — all flyer items met the confidence threshold.</td></tr>'; return;
+      }
+      body.innerHTML = data.items.map(item => `<tr>
+        <td>${item.retailer_id}</td>
+        <td style="max-width:300px;font-size:13px">${item.product_name_raw||'—'}</td>
+        <td>${item.promotional_price?'$'+item.promotional_price.toFixed(2):'—'}</td>
+        <td><span class="badge ${item.ocr_confidence<0.6?'badge-failed':'badge-running'}">${(item.ocr_confidence*100).toFixed(0)}%</span></td>
+        <td style="color:var(--gray);font-size:12px">${fmtDate(item.created_at)}</td>
+      </tr>`).join('');
+    } catch(e) { body.innerHTML = `<tr><td colspan="5" style="color:var(--coral)">${e.message}</td></tr>`; }
+  }
+
+  // ── Init ──────────────────────────────────────────────────────────────────
+  document.getElementById('job-date').value = new Date().toISOString().slice(0,10);
+  loadOverview();
+  loadDeals();
+  setInterval(loadOverview, 30000);
+</script>
+</body>
+</html>

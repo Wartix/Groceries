@@ -1,0 +1,62 @@
+# ── Secrets (NFR-006: NEVER commit credentials) ───────────────────────────
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*-service-account.json
+secrets/
+.secrets.baseline
+
+# ── Python ─────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+.eggs/
+.Python
+pip-wheel-metadata/
+
+# ── Virtual envs ────────────────────────────────────────────────────────────
+.venv/
+venv/
+env/
+ENV/
+
+# ── Test and coverage ───────────────────────────────────────────────────────
+.pytest_cache/
+.coverage
+coverage.xml
+htmlcov/
+.tox/
+
+# ── Celery ──────────────────────────────────────────────────────────────────
+celerybeat-schedule
+celerybeat.pid
+/tmp/celerybeat-schedule
+
+# ── Docker ──────────────────────────────────────────────────────────────────
+.dockerignore
+
+# ── IDE ─────────────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# ── Playwright ──────────────────────────────────────────────────────────────
+playwright-report/
+test-results/
+
+# ── Logs ────────────────────────────────────────────────────────────────────
+*.log
+logs/
+
+# ── Alembic ─────────────────────────────────────────────────────────────────
+# (keep versions/ tracked)
+alembic.ini

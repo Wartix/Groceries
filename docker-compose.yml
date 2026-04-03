@@ -1,0 +1,146 @@
+# docker-compose.yml
+# ──────────────────
+# Full local development stack for PrixMin.ca data ingestion.
+# NFR-010: All services configured for local development only.
+#          Production must use AWS ca-central-1 managed services.
+#
+# Usage:
+#   docker-compose up -d          # Start all services
+#   docker-compose logs -f worker # Follow Celery worker logs
+#   docker-compose down -v        # Stop and remove volumes
+
+version: "3.9"
+
+services:
+
+  # ── PostgreSQL 16 (mirrors AWS RDS ca-central-1 in prod) ───────────────
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER:     prixmin
+      POSTGRES_PASSWORD: prixmin_dev
+      POSTGRES_DB:       prixmin
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U prixmin"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Redis (mirrors AWS ElastiCache in prod) ────────────────────────────
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ── Celery worker: scrape queue ────────────────────────────────────────
+  worker-scrape:
+    build: .
+    command: >
+      celery -A scheduler.celery_app worker
+      --queues=scrape
+      --concurrency=${CELERY_SCRAPER_CONCURRENCY:-5}
+      --loglevel=info
+      --hostname=scrape@%h
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://prixmin:prixmin_dev@db:5432/prixmin
+      REDIS_URL:    redis://redis:6379/0
+    depends_on:
+      db:    { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes:
+      - .:/app
+    restart: unless-stopped
+
+  # ── Celery worker: flyer queue ─────────────────────────────────────────
+  worker-flyer:
+    build: .
+    command: >
+      celery -A scheduler.celery_app worker
+      --queues=flyer
+      --concurrency=${CELERY_FLYER_CONCURRENCY:-3}
+      --loglevel=info
+      --hostname=flyer@%h
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://prixmin:prixmin_dev@db:5432/prixmin
+      REDIS_URL:    redis://redis:6379/0
+    depends_on:
+      db:    { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes:
+      - .:/app
+    restart: unless-stopped
+
+  # ── Celery worker: normalize + alerts queues ───────────────────────────
+  worker-normalize:
+    build: .
+    command: >
+      celery -A scheduler.celery_app worker
+      --queues=normalize,alerts
+      --concurrency=${CELERY_NORMALIZE_CONCURRENCY:-4}
+      --loglevel=info
+      --hostname=normalize@%h
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://prixmin:prixmin_dev@db:5432/prixmin
+      REDIS_URL:    redis://redis:6379/0
+    depends_on:
+      db:    { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes:
+      - .:/app
+    restart: unless-stopped
+
+  # ── Celery Beat scheduler ──────────────────────────────────────────────
+  beat:
+    build: .
+    command: >
+      celery -A scheduler.celery_app beat
+      --loglevel=info
+      --scheduler=celery.beat:PersistentScheduler
+      --schedule=/tmp/celerybeat-schedule
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://prixmin:prixmin_dev@db:5432/prixmin
+      REDIS_URL:    redis://redis:6379/0
+    depends_on:
+      db:    { condition: service_healthy }
+      redis: { condition: service_healthy }
+    volumes:
+      - .:/app
+    restart: unless-stopped
+
+  # ── Flower monitoring dashboard (FR-035) ──────────────────────────────
+  flower:
+    build: .
+    command: >
+      celery -A scheduler.celery_app flower
+      --port=5555
+      --basic_auth=${FLOWER_USER:-ops}:${FLOWER_PASSWORD:-changeme}
+      --url_prefix=ops/flower
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://prixmin:prixmin_dev@db:5432/prixmin
+      REDIS_URL:    redis://redis:6379/0
+    ports:
+      - "5555:5555"
+    depends_on:
+      - redis
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
